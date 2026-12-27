@@ -1,0 +1,170 @@
+html {
+  scroll-behavior: smooth;
+  overflow-x: clip;
+}
+
+body {
+  margin: 0;
+  background-color: #f4f7fb;
+  color: #0f172a;
+  overflow-x: clip;
+}
+
+.user-shell {
+  display: flex;
+  min-height: 100vh;
+  width: 100%;
+  background: linear-gradient(180deg, #f7faff 0%, #eef3fc 100%);
+  overflow-x: clip;
+}
+
+/* Sembunyikan topbar mobile di layar desktop (>= 992px) */
+.user-mobile-topbar {
+  display: none;
+}
+
+/* Sidebar Desktop */
+.user-desktop-sidebar {
+  width: 260px;
+  min-height: 100vh;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
+  border-right: 1px solid #e2e8f3;
+  padding: 20px 16px;
+}
+
+/* Area Konten Utama */
+.user-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  padding: 28px 32px;
+  overflow-x: clip;
+}
+
+.wire-panel {
+  background: #ffffff;
+  border: 1px solid #e2e8f3;
+  border-radius: 18px;
+  padding: 22px;
+  box-shadow: 0 6px 24px rgba(24, 34, 52, 0.04);
+}
+
+/* Dropzone Upload */
+.wire-dropzone {
+  border: 1.5px dashed #8fb0ff;
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 38px 24px;
+  text-align: center;
+  box-shadow: 0 6px 24px rgba(24, 34, 52, 0.04);
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.15s ease;
+}
+
+.wire-dropzone:hover,
+.wire-dropzone.dragover,
+.wire-dropzone.is-dragover {
+  border-color: #0d6efd;
+  background: #f3f7ff;
+  transform: translateY(-1px);
+}
+
+.upload-badge-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: rgba(13, 110, 253, 0.12);
+  color: #0d6efd;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+/* Kartu Arsitektur Sistem */
+.arch-step-card {
+  background: #f8faff;
+  border: 1px solid #e2e8f3;
+  border-radius: 14px;
+  padding: 18px 14px;
+  height: 100%;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.arch-step-card:hover {
+  transform: translateY(-2px);
+  border-color: #8fb0ff;
+}
+
+/* Kartu Visualisasi XAI & Colorbar Keterangan */
+.xai-tile {
+  background: #f8faff;
+  border: 1px solid #e2e8f3;
+  border-radius: 14px;
+  padding: 12px;
+  text-align: center;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.xai-img-wrap {
+  width: 100%;
+  height: 210px;
+  border-radius: 10px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 6px;
+}
+
+.xai-tile img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.xai-legend-bar {
+  width: 16px;
+  height: 120px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to bottom,
+    #ef233c 0%,
+    #f77f00 28%,
+    #fcbf49 52%,
+    #2ec4b6 76%,
+    #1d4ed8 100%
+  );
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  flex-shrink: 0;
+}
+
+/* Responsif Tablet & Mobile (< lg / 992px) */
+@media (max-width: 991.98px) {
+  .user-mobile-topbar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    z-index: 1030;
+  }
+
+  .user-shell {
+    flex-direction: column;
+  }
+
+  .user-main {
+    padding: 20px 16px;
+  }
+}

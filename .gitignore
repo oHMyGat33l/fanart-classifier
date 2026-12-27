@@ -1,0 +1,30 @@
+# Checkpoint & bobot model (simpan/upload terpisah ke VPS)
+*.pth
+*.pt
+*.onnx
+*.safetensors
+
+# File upload & hasil XAI dinamis
+uploads/
+storage/uploads/
+outputs/
+xai_outputs/
+*.tmp
+
+# Konfigurasi & kredensial lokal
+.env
+config/db.local.php
+*.sql.gz
+
+# Python & cache
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# OS & editor
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/
