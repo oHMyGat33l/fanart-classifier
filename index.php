@@ -79,9 +79,9 @@ if (!empty($_SESSION['user_id'])) {
                 <ul class="navbar-nav mx-auto mb-2 mb-lg-0 gap-lg-3">
                     <li class="nav-item"><a class="nav-link active fw-semibold text-primary" href="#beranda">Beranda</a>
                     </li>
-                    <li class="nav-item"><a class="nav-link" href="#tentang">Tentang</a></li>
                     <li class="nav-item"><a class="nav-link" href="#cara-kerja">Cara Kerja</a></li>
                     <li class="nav-item"><a class="nav-link" href="#fitur">Fitur</a></li>
+                    <li class="nav-item"><a class="nav-link" href="#tentang">Tentang</a></li>
                 </ul>
                 <div class="d-flex align-items-center gap-2">
                     <a href="login.php" class="btn btn-outline-primary btn-sm px-3 rounded-3 fw-semibold">Masuk</a>

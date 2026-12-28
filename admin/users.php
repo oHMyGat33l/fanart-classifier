@@ -2,6 +2,11 @@
 declare(strict_types=1);
 require_once __DIR__ . '/layout.php';
 
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+$csrfToken = (string) $_SESSION['csrf_token'];
+
 $displayName = (string) ($_SESSION['user_name'] ?? 'Admin');
 $displayUser = (string) ($_SESSION['user_username'] ?? 'admin');
 $currentAdminId = (int) ($_SESSION['user_id'] ?? 0);
@@ -9,9 +14,13 @@ $flashMsg = '';
 $flashType = 'success';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $postedCsrf = (string) ($_POST['csrf_token'] ?? '');
     $action = (string) ($_POST['action'] ?? '');
 
-    if ($action === 'update_user') {
+    if (!hash_equals($csrfToken, $postedCsrf)) {
+        $flashMsg = 'Token keamanan tidak valid. Silakan muat ulang halaman.';
+        $flashType = 'danger';
+    } elseif ($action === 'update_user') {
         $targetUserId = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT);
         $newRole = strtolower(trim((string) ($_POST['role'] ?? 'user')));
         $newActive = isset($_POST['is_active']) && (string) $_POST['is_active'] === '1' ? 1 : 0;
@@ -76,16 +85,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $q = trim((string) ($_GET['q'] ?? ''));
 if ($q !== '') {
+    $escapedQ = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q);
+    $likeQ = '%' . $escapedQ . '%';
+
     $stmtUsers = $pdo->prepare(
         'SELECT u.id, u.name, u.username, u.role, u.is_active, u.created_at,
                 COUNT(c.id) AS total_classifications
          FROM users u
          LEFT JOIN classifications c ON c.user_id = u.id
-         WHERE u.name LIKE :q OR u.username LIKE :q
+         WHERE u.name LIKE :q_name OR u.username LIKE :q_username
          GROUP BY u.id, u.name, u.username, u.role, u.is_active, u.created_at
          ORDER BY u.id ASC'
     );
-    $stmtUsers->execute([':q' => '%' . $q . '%']);
+    $stmtUsers->execute([
+        ':q_name' => $likeQ,
+        ':q_username' => $likeQ,
+    ]);
 } else {
     $stmtUsers = $pdo->query(
         'SELECT u.id, u.name, u.username, u.role, u.is_active, u.created_at,
@@ -236,7 +251,6 @@ $usersList = $stmtUsers->fetchAll();
             justify-content: center;
         }
 
-        /* Responsive Mobile & Tablet Cards (< 992px) */
         .mobile-users-grid {
             display: grid;
             grid-template-columns: 1fr;
@@ -350,7 +364,8 @@ $usersList = $stmtUsers->fetchAll();
                         <code>users</code>
                     </p>
                 </div>
-                <span class="badge rounded-pill text-bg-light border text-secondary px-3 py-2 fw-semibold nowrap-pill">
+                <span id="usersCountBadge"
+                    class="badge rounded-pill text-bg-light border text-secondary px-3 py-2 fw-semibold nowrap-pill">
                     Total: <?= number_format(count($usersList)) ?> akun
                 </span>
             </div>
@@ -364,31 +379,20 @@ $usersList = $stmtUsers->fetchAll();
             <?php endif; ?>
 
             <div class="wire-panel users-panel py-3 px-3 px-sm-4 mb-4">
-                <form method="get" class="search-form-modern">
-                    <div class="flex-grow-1 w-100" style="max-width: 100%; flex-basis: 240px;">
-                        <input type="text" name="q" class="form-control form-control-sm"
-                            placeholder="Cari nama atau username..."
-                            value="<?= htmlspecialchars($q, ENT_QUOTES, 'UTF-8') ?>" style="height: 38px;">
+                <form id="usersSearchForm" method="get" class="search-form-modern">
+                    <div class="flex-grow-1" style="min-width: 220px;">
+                        <input type="text" id="usersSearchInput" name="q" class="form-control form-control-sm"
+                            placeholder="Ketik nama, username, ID, atau peran untuk filter otomatis..."
+                            autocomplete="off" value="<?= htmlspecialchars($q, ENT_QUOTES, 'UTF-8') ?>"
+                            style="height: 38px;">
                     </div>
                     <div class="search-actions-group">
-                        <button type="submit"
-                            class="btn btn-primary btn-sm rounded-3 fw-semibold shadow-sm d-inline-flex align-items-center justify-content-center nowrap-pill"
-                            style="height: 38px; padding-inline: 16px;">
-                            Cari
-                        </button>
-                        <a href="users.php"
+                        <a id="usersResetBtn" href="users.php"
                             class="btn btn-outline-secondary btn-sm rounded-3 fw-medium d-inline-flex align-items-center justify-content-center nowrap-pill"
                             style="height: 38px; padding-inline: 14px;">
                             Reset
                         </a>
                     </div>
-                    <?php if ($q !== ''): ?>
-                        <div class="small text-secondary nowrap-pill ms-sm-1">
-                            Hasil untuk <strong
-                                class="text-dark">"<?= htmlspecialchars($q, ENT_QUOTES, 'UTF-8') ?>"</strong>
-                            (<?= count($usersList) ?>)
-                        </div>
-                    <?php endif; ?>
                 </form>
             </div>
 
@@ -426,8 +430,9 @@ $usersList = $stmtUsers->fetchAll();
                                     $initial = strtoupper(mb_substr($uName !== '' ? $uName : ($uUsername !== '' ? $uUsername : 'U'), 0, 1));
                                     $roleClass = $uRole === 'admin' ? 'is-admin' : 'is-user';
                                     $statusClass = $uActive ? 'is-active' : 'is-inactive';
+                                    $searchHaystack = strtolower('#' . $userId . ' ' . $userId . ' ' . $uName . ' ' . $uUsername . ' ' . $uRole . ' ' . ($uActive ? 'aktif' : 'nonaktif'));
                                     ?>
-                                    <tr>
+                                    <tr data-search-text="<?= htmlspecialchars($searchHaystack, ENT_QUOTES, 'UTF-8') ?>">
                                         <td class="small fw-semibold font-monospace text-secondary nowrap-pill">
                                             #<?= $userId ?>
                                         </td>
@@ -480,6 +485,8 @@ $usersList = $stmtUsers->fetchAll();
                                         <td class="text-end">
                                             <div class="users-actions">
                                                 <form id="<?= $formId ?>" method="post" class="d-inline m-0">
+                                                    <input type="hidden" name="csrf_token"
+                                                        value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                                     <input type="hidden" name="action" value="update_user">
                                                     <input type="hidden" name="id" value="<?= $userId ?>">
                                                     <button type="submit"
@@ -491,6 +498,8 @@ $usersList = $stmtUsers->fetchAll();
                                                 <?php if (!$isSelf): ?>
                                                     <form method="post" class="d-inline m-0"
                                                         onsubmit="return confirm('Hapus akun <?= htmlspecialchars($uName, ENT_QUOTES, 'UTF-8') ?> (@<?= htmlspecialchars($uUsername, ENT_QUOTES, 'UTF-8') ?>)? Tindakan ini tidak bisa dibatalkan.');">
+                                                        <input type="hidden" name="csrf_token"
+                                                            value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                                         <input type="hidden" name="action" value="delete_user">
                                                         <input type="hidden" name="id" value="<?= $userId ?>">
                                                         <button type="submit"
@@ -509,6 +518,11 @@ $usersList = $stmtUsers->fetchAll();
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
+                                <tr id="desktopEmptyFilterRow" class="d-none">
+                                    <td colspan="6" class="text-center text-secondary py-5 small">
+                                        Tidak ada pengguna yang cocok dengan pencarian.
+                                    </td>
+                                </tr>
                             <?php endif; ?>
                         </tbody>
                     </table>
@@ -535,8 +549,10 @@ $usersList = $stmtUsers->fetchAll();
                             $initial = strtoupper(mb_substr($uName !== '' ? $uName : ($uUsername !== '' ? $uUsername : 'U'), 0, 1));
                             $roleClass = $uRole === 'admin' ? 'is-admin' : 'is-user';
                             $statusClass = $uActive ? 'is-active' : 'is-inactive';
+                            $searchHaystack = strtolower('#' . $userId . ' ' . $userId . ' ' . $uName . ' ' . $uUsername . ' ' . $uRole . ' ' . ($uActive ? 'aktif' : 'nonaktif'));
                             ?>
-                            <article class="user-mobile-card">
+                            <article class="user-mobile-card"
+                                data-search-text="<?= htmlspecialchars($searchHaystack, ENT_QUOTES, 'UTF-8') ?>">
                                 <div class="d-flex justify-content-between align-items-start gap-2">
                                     <div class="d-flex align-items-center gap-2.5 min-w-0">
                                         <div class="users-avatar">
@@ -595,6 +611,8 @@ $usersList = $stmtUsers->fetchAll();
 
                                 <div class="user-mobile-actions">
                                     <form id="<?= $mobileFormId ?>" method="post" class="m-0">
+                                        <input type="hidden" name="csrf_token"
+                                            value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                         <input type="hidden" name="action" value="update_user">
                                         <input type="hidden" name="id" value="<?= $userId ?>">
                                         <button type="submit"
@@ -606,6 +624,8 @@ $usersList = $stmtUsers->fetchAll();
                                     <?php if (!$isSelf): ?>
                                         <form method="post" class="m-0"
                                             onsubmit="return confirm('Hapus akun <?= htmlspecialchars($uName, ENT_QUOTES, 'UTF-8') ?> (@<?= htmlspecialchars($uUsername, ENT_QUOTES, 'UTF-8') ?>)? Tindakan ini tidak bisa dibatalkan.');">
+                                            <input type="hidden" name="csrf_token"
+                                                value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="action" value="delete_user">
                                             <input type="hidden" name="id" value="<?= $userId ?>">
                                             <button type="submit"
@@ -624,6 +644,10 @@ $usersList = $stmtUsers->fetchAll();
                             </article>
                         <?php endforeach; ?>
                     </div>
+                    <div id="mobileEmptyFilterCard"
+                        class="wire-panel users-panel text-center text-secondary py-5 small d-none mt-2">
+                        Tidak ada pengguna yang cocok dengan pencarian.
+                    </div>
                 <?php endif; ?>
             </div>
         </main>
@@ -633,14 +657,105 @@ $usersList = $stmtUsers->fetchAll();
     <script>
         (function () {
             const flashEl = document.getElementById('usersFlashAlert');
-            if (!flashEl) return;
-
-            setTimeout(function () {
-                flashEl.classList.add('is-hiding');
+            if (flashEl) {
                 setTimeout(function () {
-                    flashEl.classList.add('d-none');
-                }, 450);
-            }, 3000);
+                    flashEl.classList.add('is-hiding');
+                    setTimeout(function () {
+                        flashEl.classList.add('d-none');
+                    }, 450);
+                }, 3000);
+            }
+
+            const searchForm = document.getElementById('usersSearchForm');
+            const input = document.getElementById('usersSearchInput');
+            const resetBtn = document.getElementById('usersResetBtn');
+            const countBadge = document.getElementById('usersCountBadge');
+
+            if (!input) return;
+
+            const desktopRows = Array.from(document.querySelectorAll('.users-table tbody tr[data-search-text]'));
+            const mobileCards = Array.from(document.querySelectorAll('.mobile-users-grid .user-mobile-card[data-search-text]'));
+            const desktopEmptyRow = document.getElementById('desktopEmptyFilterRow');
+            const mobileEmptyCard = document.getElementById('mobileEmptyFilterCard');
+
+            let urlTimer = null;
+
+            function syncQueryUrl(rawValue) {
+                if (!window.history || typeof window.history.replaceState !== 'function') return;
+                const url = new URL(window.location.href);
+                if (rawValue === '') {
+                    url.searchParams.delete('q');
+                } else {
+                    url.searchParams.set('q', rawValue);
+                }
+                window.history.replaceState({}, '', url.toString());
+            }
+
+            function applyFilter(updateUrl) {
+                const raw = input.value.trim();
+                const keyword = raw.toLowerCase();
+
+                let desktopMatch = 0;
+                desktopRows.forEach((row) => {
+                    const hay = (row.dataset.searchText || '').toLowerCase();
+                    const match = keyword === '' || hay.includes(keyword);
+                    row.classList.toggle('d-none', !match);
+                    if (match) desktopMatch++;
+                });
+
+                let mobileMatch = 0;
+                mobileCards.forEach((card) => {
+                    const hay = (card.dataset.searchText || '').toLowerCase();
+                    const match = keyword === '' || hay.includes(keyword);
+                    card.classList.toggle('d-none', !match);
+                    if (match) mobileMatch++;
+                });
+
+                if (desktopEmptyRow && desktopRows.length > 0) {
+                    desktopEmptyRow.classList.toggle('d-none', desktopMatch > 0);
+                }
+                if (mobileEmptyCard && mobileCards.length > 0) {
+                    mobileEmptyCard.classList.toggle('d-none', mobileMatch > 0);
+                }
+
+                const totalShown = desktopRows.length > 0 ? desktopMatch : mobileMatch;
+                if (countBadge) {
+                    countBadge.textContent = `Total: ${totalShown.toLocaleString('id-ID')} akun`;
+                }
+
+                if (updateUrl) {
+                    clearTimeout(urlTimer);
+                    urlTimer = setTimeout(() => syncQueryUrl(raw), 250);
+                }
+            }
+
+            input.addEventListener('input', function () {
+                applyFilter(true);
+            });
+
+            if (searchForm) {
+                searchForm.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    clearTimeout(urlTimer);
+                    applyFilter(false);
+                    syncQueryUrl(input.value.trim());
+                });
+            }
+
+            if (resetBtn) {
+                resetBtn.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    clearTimeout(urlTimer);
+                    input.value = '';
+                    applyFilter(false);
+                    syncQueryUrl('');
+                    input.focus();
+                });
+            }
+
+            if (input.value.trim() !== '') {
+                applyFilter(false);
+            }
         })();
     </script>
 </body>

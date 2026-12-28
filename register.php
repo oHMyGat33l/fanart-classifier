@@ -41,13 +41,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
       $hash = password_hash($passwordVal, PASSWORD_DEFAULT);
       $ins = $pdo->prepare(
-        "INSERT INTO users (name, username, password_hash, role, is_active)
-                 VALUES (:name, :username, :password_hash, 'user', 1)"
+        'INSERT INTO users (name, username, password, role, is_active)
+         VALUES (:name, :username, :password, :role, :is_active)'
       );
       $ins->execute([
         ':name' => $nameVal,
         ':username' => $usernameVal,
-        ':password_hash' => $hash,
+        ':password' => $hash,
+        ':role' => 'user',
+        ':is_active' => 1,
       ]);
 
       $successMsg = 'Registrasi berhasil! Silakan masuk menggunakan akun baru kamu.';
